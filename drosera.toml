@@ -3,7 +3,7 @@ drosera_rpc = "https://relay.ethereum.drosera.io/"
 
 [traps.aave_withdrawal_trap]
 path = "./out/AaveWithdrawalTrap.sol/AaveWithdrawalTrap.json"
-address = "0xc44b0a6588F108836d75D7CB2DD9a018024E0B2F"
+address = "0xc8e8BD9d74103105fD3725F64b97854CA285ff05"
 response_contract = "0x0dcFeA3c6541DC3281E8CCF3C574Ed81e06d417b"
 response_function = "respond(uint256)"
 cooldown_period_blocks = 33

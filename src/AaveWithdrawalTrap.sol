@@ -3,30 +3,41 @@ pragma solidity ^0.8.20;
 
 import "../lib/drosera-contracts/interfaces/ITrap.sol";
 
+interface IERC20 {
+    function balanceOf(address account) external view returns (uint256);
+}
+
 contract AaveWithdrawalTrap is ITrap {
-    // Simulated value representing observed withdrawals from Aave
-    uint256 public simulatedWithdrawals; 
+    // Aave contract to monitor (the address you provided)
+    address public constant AAVE_CONTRACT = 0xd01607c3C5eCABa394D8be377a08590149325722;
 
-    // Helper function to update the simulated value
-    function updateSimulatedWithdrawals(uint256 newValue) external {
-        simulatedWithdrawals = newValue;
+    // WETH token (mainnet standard)
+    address public constant WETH = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2;
+
+    // collect() reads on-chain balance of WETH at the Aave contract
+    function collect() external view override returns (bytes memory) {
+        uint256 bal = IERC20(WETH).balanceOf(AAVE_CONTRACT);
+        return abi.encode(bal);
     }
 
-    // collect() packages the current simulated state into bytes for Drosera
-    function collect() external view returns (bytes memory) {
-        return abi.encode(simulatedWithdrawals);
-    }
+    // shouldRespond is pure and deterministic — it only inspects provided data array.
+    // Trigger when previousBalance - latestBalance >= 5 ether (i.e., a withdrawal >= 5 ETH).
+    function shouldRespond(bytes[] calldata data) external pure override returns (bool, bytes memory) {
+        if (data.length == 0) {
+            return (false, abi.encode(uint256(0)));
+        }
 
-    // shouldRespond() evaluates collected data (NO state reads allowed here)
-    function shouldRespond(bytes[] calldata data) external pure returns (bool, bytes memory) {
-        // data[0] expected to contain encoded uint256 simulatedWithdrawals
-        uint256 withdrawals = abi.decode(data[0], (uint256));
+        uint256 latest = abi.decode(data[data.length - 1], (uint256));
+        uint256 previous = data.length > 1 ? abi.decode(data[data.length - 2], (uint256)) : latest;
 
-        // Condition for triggering a response:
-        // Example: respond if more than 10 withdrawals detected
-        bool trigger = withdrawals > 10;
+        // If balance decreased by at least 5 ETH, trigger.
+        if (previous >= latest) {
+            uint256 diff = previous - latest;
+            if (diff >= 5 ether) {
+                return (true, abi.encode(diff));
+            }
+        }
 
-        // Send back the withdrawals count as payload
-        return (trigger, abi.encode(withdrawals));
+        return (false, abi.encode(uint256(0)));
     }
 }
